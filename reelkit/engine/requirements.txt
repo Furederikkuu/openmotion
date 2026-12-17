@@ -1,0 +1,6 @@
+sherpa-onnx>=2.0.4
+numpy>=1.26
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+mediapipe>=1.4.0

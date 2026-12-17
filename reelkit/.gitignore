@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+projects/
+# The built editor is committed so the laptop needs no Node.js (the repo root ignores dist/).
+!web/dist/
