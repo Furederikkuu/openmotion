@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Job } from './api';
 import {
+  addCutoutTracks,
   duration,
   newId,
   removedRanges,
@@ -34,6 +35,40 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
   const [sel, setSel] = useState<Selection>(null);
   const [zoom, setZoom] = useState(40);
   const [exporting, setExporting] = useState<Job | null>(null);
+  const [cutoutJob, setCutoutJob] = useState<Job | null>(null);
+  const [cutoutVersion, setCutoutVersion] = useState(0);
+  const hasCutout = !!project?.tracks.some((t) => t.kind === 'cutout');
+
+  const startCutout = async () => {
+    try {
+      const { job } = await api.cutoutStart(id);
+      setCutoutJob({ id: job, state: 'running', progress: 0, message: 'Starting', error: null });
+      const iv = setInterval(async () => {
+        try {
+          const j = await api.job(job);
+          setCutoutJob(j);
+          if (j.state === 'running') return;
+          clearInterval(iv);
+          if (j.state === 'done') {
+            setCutoutVersion((v) => v + 1);
+            commit((p) => addCutoutTracks(p));
+          }
+        } catch (e) {
+          clearInterval(iv);
+          setCutoutJob({ id: job, state: 'error', progress: 0, message: 'Failed', error: String((e as Error).message) });
+        }
+      }, 700);
+    } catch (e) {
+      setCutoutJob({ id: 'x', state: 'error', progress: 0, message: 'Failed', error: String((e as Error).message) });
+    }
+  };
+
+  const addBehindText = () => {
+    const t = pb.time;
+    const clip: TextClip = { id: newId('t'), start: t, end: t + 3, text: 'dark', style: 'serif-big', y: 0.3 };
+    commit((p) => ({ ...p, tracks: p.tracks.map((tr) => (tr.id === 'behind' && tr.kind === 'text' ? { ...tr, clips: sortClips([...tr.clips, clip]) } : tr)) }));
+    setSel({ trackId: 'behind', clipId: clip.id });
+  };
 
   const startExport = async () => {
     try {
@@ -184,7 +219,7 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
 
       <div className="workspace">
         <section className="stage">
-          <Preview project={project} time={pb.time} src={api.mediaUrl(id, project.source.file)} video={video} />
+          <Preview project={project} time={pb.time} src={api.mediaUrl(id, project.source.file)} video={video} cutoutSrc={hasCutout ? `${api.mediaUrl(id, 'person.webm')}?v=${cutoutVersion}` : null} />
           <div className="transport">
             <button className="play" onClick={pb.toggle}>{pb.playing ? 'Pause' : 'Play'}</button>
             <span className="tc">{fmt(pb.time)} / {fmt(total)}</span>
@@ -256,6 +291,14 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
         <button onClick={split} title="Split at playhead (S)">Split</button>
         <button onClick={remove} disabled={!selected} title="Delete (Del). Deleting video closes the gap.">Delete</button>
         <button onClick={addTitle}>Add title</button>
+        {hasCutout ? (
+          <button onClick={addBehindText} title="Big text that sits behind you">Add text behind you</button>
+        ) : (
+          <button onClick={startCutout} disabled={cutoutJob?.state === 'running'} title="Separate you from the background so text can go behind you">
+            {cutoutJob?.state === 'running' ? `Cutting out ${Math.round(cutoutJob.progress * 100)}%` : 'Cut me out'}
+          </button>
+        )}
+        {cutoutJob?.state === 'error' && <span className="error small" title={cutoutJob.error ?? ''}>Cut-out failed</span>}
         <div className="spacer" />
         <label className="zoom">
           Zoom

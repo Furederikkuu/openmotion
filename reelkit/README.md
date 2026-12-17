@@ -11,8 +11,8 @@ This folder is independent of the OpenMotion app in the rest of this repository.
 | 2 | Local Taglish transcription and dead-air cutting (`engine/`) | Done |
 | 3 | Editor app with layered timeline and preview (`web/`) | Done |
 | 4 | Brand caption presets and MP4 export | Done |
-| 5 | Person cut-out with text behind the speaker | Next |
-| 6 | One-click auto edit with Claude and style copying | Planned |
+| 5 | Person cut-out with text behind the speaker | Done |
+| 6 | One-click auto edit with Claude and style copying | Next |
 | 7 | Windows start script and how-to | Planned |
 
 ## Editor
@@ -33,6 +33,12 @@ The editor is a React app in `web/`. The built copy in `web/dist` is committed s
 Caption and title looks live in `web/src/styles.json`, shared by the preview and the exporter. The Lokal Garage looks are monochrome, with no yellow: white caps on black bars, the spoken word flipped to a white bar with bold black text, a white highlight bar, a black bar and a wide-spaced label for titles.
 
 **Export MP4** renders the Main track cuts (gaps become black), scales to the 1080x1920 canvas, draws captions and titles with libass using the bundled fonts, and normalises sound to -14 LUFS. From the command line: `python -m reelkit_engine export PROJECT_DIR`.
+
+## Text behind you
+
+**Cut me out** separates the speaker from the background with MediaPipe's selfie segmenter (a 250 KB model downloaded once from Google's model storage; it runs on the laptop, about 1.5x real time on 4 CPU cores). It saves `mask.mp4` for the export and `person.webm` (with transparency) for the preview, then adds two tracks above the video: **Text behind you** and **You (cut out)**. Text on the first one appears behind the person; captions and titles on tracks above stay in front. The **Big serif** looks (DM Serif Display) suit this effect.
+
+On Linux, MediaPipe needs the system EGL library (`apt install libegl1`); Windows and macOS need nothing extra.
 
 ## Engine: transcription and dead-air cutting
 

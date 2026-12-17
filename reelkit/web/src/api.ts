@@ -35,5 +35,6 @@ export const api = {
     return fetch('/api/projects', { method: 'POST', body: fd }).then((r) => json<{ id: string; job: string }>(r));
   },
   exportStart: (id: string) => fetch(`/api/projects/${id}/export`, { method: 'POST' }).then((r) => json<{ job: string }>(r)),
+  cutoutStart: (id: string) => fetch(`/api/projects/${id}/cutout`, { method: 'POST' }).then((r) => json<{ job: string }>(r)),
   mediaUrl: (id: string, file: string) => `/api/projects/${id}/media/${encodeURIComponent(file)}`,
 };

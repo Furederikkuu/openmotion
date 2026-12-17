@@ -9,7 +9,8 @@
     { "id": "lg-highlight", "label": "LG highlight bar", "font": "Manrope", "weight": 800, "size": 0.034, "color": "#0B0B0C", "outline": "transparent", "outlineWidth": 0, "box": "#FFFFFF", "uppercase": true, "letterSpacing": 0 },
     { "id": "lg-bar", "label": "LG black bar", "font": "Manrope", "weight": 500, "size": 0.026, "color": "#FFFFFF", "outline": "transparent", "outlineWidth": 0, "box": "#0B0B0C", "uppercase": true, "letterSpacing": 0.04 },
     { "id": "lg-label", "label": "LG spaced label", "font": "Manrope", "weight": 500, "size": 0.026, "color": "#0B0B0C", "outline": "transparent", "outlineWidth": 0, "box": null, "uppercase": true, "letterSpacing": 0.25 },
+    { "id": "serif-big-white", "label": "Big serif white", "font": "DM Serif Display", "weight": 400, "size": 0.12, "color": "#FFFFFF", "outline": "transparent", "outlineWidth": 0, "box": null, "uppercase": false, "letterSpacing": -0.01 },
     { "id": "hook", "label": "Hook", "font": "Archivo Black", "weight": 400, "size": 0.06, "color": "#FFFFFF", "outline": "#000000", "outlineWidth": 10, "box": null, "uppercase": true, "letterSpacing": 0 },
-    { "id": "serif-big", "label": "Big serif", "font": "Georgia", "weight": 700, "size": 0.12, "color": "#1E1B4B", "outline": "transparent", "outlineWidth": 0, "box": null, "uppercase": false, "letterSpacing": 0 }
+    { "id": "serif-big", "label": "Big serif (for behind you)", "font": "DM Serif Display", "weight": 400, "size": 0.12, "color": "#0B0B0C", "outline": "transparent", "outlineWidth": 0, "box": null, "uppercase": false, "letterSpacing": 0 }
   ]
 }

@@ -213,6 +213,27 @@ def create_app(projects_dir: Path, model: str = "medium", language: str = "tl") 
         threading.Thread(target=run_export, args=(job, d), daemon=True).start()
         return {"job": job["id"]}
 
+    def run_cutout(job: dict, folder: Path) -> None:
+        from .cutout import make_cutout
+
+        try:
+            project = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+            with export_lock:
+                jobs.update(job, message="Cutting you out of the background")
+                make_cutout(folder / project["source"]["file"], folder,
+                            progress=lambda f: jobs.update(job, progress=round(f, 3)))
+            jobs.update(job, state="done", progress=1.0, message="Ready")
+        except Exception as exc:
+            traceback.print_exc()
+            jobs.update(job, state="error", error=str(exc), message="Failed")
+
+    @app.post("/api/projects/{pid}/cutout")
+    def cutout(pid: str):
+        d = project_dir(pid)
+        job = jobs.create("cutout", pid)
+        threading.Thread(target=run_cutout, args=(job, d), daemon=True).start()
+        return {"job": job["id"]}
+
     @app.get("/api/projects/{pid}/transcript")
     def get_transcript(pid: str):
         d = project_dir(pid)

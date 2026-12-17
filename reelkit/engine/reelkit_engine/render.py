@@ -31,7 +31,7 @@ FONT_FACES = {
 
 # libass sizes text so ascent+descent equals the font size, while CSS sizes the em
 # square. Multiply by (winAscent + winDescent) / unitsPerEm so the export matches.
-FONT_SIZE_FACTOR = {"Manrope": 1.366, "Archivo Black": 1.347, "Georgia": 1.136}
+FONT_SIZE_FACTOR = {"Manrope": 1.366, "Archivo Black": 1.347, "DM Serif Display": 1.371}
 
 
 def load_styles() -> dict:
@@ -86,7 +86,17 @@ def _style_line(name: str, look: dict, W: int, H: int) -> str:
     )
 
 
-def build_ass(project: dict, styles: dict | None = None) -> str:
+def cutout_index(project: dict, project_dir: Path | None = None) -> int | None:
+    """Index of the visible cut-out track, if the person matte exists."""
+    for i, t in enumerate(project["tracks"]):
+        if t["kind"] == "cutout" and not t.get("hidden"):
+            if project_dir is None or (Path(project_dir) / "mask.mp4").exists():
+                return i
+    return None
+
+
+def build_ass(project: dict, styles: dict | None = None, tracks: set[int] | None = None) -> str:
+    """ASS overlay for the caption/title tracks; `tracks` limits it to those indexes."""
     styles = styles or load_styles()
     W, H = project["canvas"]["width"], project["canvas"]["height"]
     cap = styles["captions"].get(project.get("captionStyle"), next(iter(styles["captions"].values())))
@@ -95,7 +105,7 @@ def build_ass(project: dict, styles: dict | None = None) -> str:
     events = []
 
     for track_index, track in enumerate(project["tracks"]):
-        if track.get("hidden"):
+        if track.get("hidden") or (tracks is not None and track_index not in tracks):
             continue
         layer = track_index
         if track["kind"] == "text":
@@ -196,7 +206,13 @@ def render_project(project_dir: str | Path, out: str | Path | None = None, progr
 
     # Work inside the project folder with relative names; this avoids the escaping
     # rules for Windows drive letters in FFmpeg filter arguments.
-    (pdir / "export.ass").write_text(build_ass(project), encoding="utf-8")
+    cut_i = cutout_index(project, pdir)
+    n_tracks = len(project["tracks"])
+    if cut_i is None:
+        (pdir / "export.ass").write_text(build_ass(project), encoding="utf-8")
+    else:
+        (pdir / "export-behind.ass").write_text(build_ass(project, tracks=set(range(cut_i))), encoding="utf-8")
+        (pdir / "export.ass").write_text(build_ass(project, tracks=set(range(cut_i + 1, n_tracks))), encoding="utf-8")
     fonts = pdir / ".fonts"
     fonts.mkdir(exist_ok=True)
     for f in FONTS_DIR.glob("*.ttf"):
@@ -214,24 +230,39 @@ def render_project(project_dir: str | Path, out: str | Path | None = None, progr
         if "gap" in s:
             parts.append(f"color=c=black:s={W}x{H}:r={fps}:d={s['gap']},setsar=1,format=yuv420p[v{i}]")
             parts.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{s['gap']}[a{i}]")
+            if cut_i is not None:
+                parts.append(f"color=c=black:s={W}x{H}:r={fps}:d={s['gap']},setsar=1,format=gray[m{i}]")
         else:
             if meta["hasVideo"]:
                 parts.append(f"[0:v]trim=start={s['in']}:end={s['out']},setpts=PTS-STARTPTS,{norm_v}[v{i}]")
             else:
                 parts.append(f"color=c=black:s={W}x{H}:r={fps}:d={s['out'] - s['in']:.3f},setsar=1,format=yuv420p[v{i}]")
+            if cut_i is not None:
+                parts.append(f"[1:v]trim=start={s['in']}:end={s['out']},setpts=PTS-STARTPTS,{fitv},fps={fps},setsar=1,format=gray[m{i}]")
             if meta["hasAudio"]:
                 parts.append(f"[0:a]atrim=start={s['in']}:end={s['out']},asetpts=PTS-STARTPTS,{norm_a}[a{i}]")
             else:
                 parts.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{s['out'] - s['in']:.3f}[a{i}]")
         labels.append(f"[v{i}][a{i}]")
     parts.append("".join(labels) + f"concat=n={len(segs)}:v=1:a=1[vc][ac]")
-    parts.append("[vc]subtitles=filename=export.ass:fontsdir=.fonts[vout]")
+    if cut_i is None:
+        parts.append("[vc]subtitles=filename=export.ass:fontsdir=.fonts[vout]")
+    else:
+        # Text "behind" the person: draw it on the frame, then lay the cut-out person on top.
+        parts.append("".join(f"[m{i}]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0[mc]")
+        parts.append("[vc]split[vbase][vfg]")
+        parts.append("[vbase]subtitles=filename=export-behind.ass:fontsdir=.fonts[vbehind]")
+        parts.append("[vfg]format=rgba[vfga];[vfga][mc]alphamerge[vperson]")
+        parts.append("[vbehind][vperson]overlay=format=auto,format=yuv420p[vlay]")
+        parts.append("[vlay]subtitles=filename=export.ass:fontsdir=.fonts[vout]")
     parts.append("[ac]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
     (pdir / "export.filter.txt").write_text(";\n".join(parts), encoding="utf-8")
 
     out = Path(out).resolve() if out else pdir / "export.mp4"
     cmd = [
-        "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", src.name, "-filter_complex_script", "export.filter.txt",
+        "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", src.name,
+        *(["-i", "mask.mp4"] if cut_i is not None else []),
+        "-filter_complex_script", "export.filter.txt",
         "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
         "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
         "-progress", "pipe:1", str(out),

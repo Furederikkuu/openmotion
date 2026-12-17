@@ -9,7 +9,9 @@ export type AnyClip = VideoClip | CaptionClip | TextClip;
 export type Track =
   | { id: string; kind: 'video'; name: string; clips: VideoClip[]; hidden?: boolean }
   | { id: string; kind: 'captions'; name: string; clips: CaptionClip[]; hidden?: boolean }
-  | { id: string; kind: 'text'; name: string; clips: TextClip[]; hidden?: boolean };
+  | { id: string; kind: 'text'; name: string; clips: TextClip[]; hidden?: boolean }
+  // The person cut out of the background; it follows the video track, so it has no clips.
+  | { id: string; kind: 'cutout'; name: string; clips: never[]; hidden?: boolean };
 
 export type Project = {
   schema: 1;
@@ -21,6 +23,18 @@ export type Project = {
 };
 
 export const MIN_CLIP = 0.1;
+
+/** Add the cut-out layer with a "behind" text track under it, right above the video. */
+export function addCutoutTracks(p: Project): Project {
+  if (p.tracks.some((t) => t.kind === 'cutout')) return p;
+  const vi = p.tracks.findIndex((t) => t.kind === 'video');
+  const tracks = [...p.tracks];
+  tracks.splice(vi + 1, 0,
+    { id: 'behind', kind: 'text', name: 'Text behind you', clips: [] },
+    { id: 'cutout', kind: 'cutout', name: 'You (cut out)', clips: [] },
+  );
+  return { ...p, tracks };
+}
 
 export const newId = (p: string) => p + Math.random().toString(36).slice(2, 10);
 
