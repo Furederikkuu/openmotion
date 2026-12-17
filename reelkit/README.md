@@ -13,7 +13,11 @@ This folder is independent of the OpenMotion app in the rest of this repository.
 | 4 | Brand caption presets and MP4 export | Done |
 | 5 | Person cut-out with text behind the speaker | Done |
 | 6 | One-click auto edit with Claude and style copying | Done |
-| 7 | Windows start script and how-to | Next |
+| 7 | Windows start script and how-to | Done |
+
+## Start
+
+Windows: double-click `Start ReelKit.bat` (see [HOW-TO.md](HOW-TO.md) for the one-time setup). macOS/Linux: `./start.sh`. The first start creates `engine/.venv` and installs `engine/requirements.txt`.
 
 ## Editor
 
