@@ -15,7 +15,9 @@ import {
   type Project,
   type TextClip,
   type Track,
+  type VideoClip,
 } from './model';
+import { AutoEdit } from './AutoEdit';
 import { Preview } from './Preview';
 import { CAPTION_STYLES, TITLE_STYLES } from './styles';
 import { Timeline, type Selection } from './Timeline';
@@ -35,6 +37,7 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
   const [sel, setSel] = useState<Selection>(null);
   const [zoom, setZoom] = useState(40);
   const [exporting, setExporting] = useState<Job | null>(null);
+  const [autoOpen, setAutoOpen] = useState(false);
   const [cutoutJob, setCutoutJob] = useState<Job | null>(null);
   const [cutoutVersion, setCutoutVersion] = useState(0);
   const hasCutout = !!project?.tracks.some((t) => t.kind === 'cutout');
@@ -203,6 +206,7 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
         <strong className="title">{project.name}</strong>
         <span className={`save save-${saveState}`}>{{ saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', error: 'Save failed' }[saveState]}</span>
         <div className="spacer" />
+        <button onClick={() => setAutoOpen(true)} disabled={saveState !== 'saved'} title="Let ReelKit or Claude make a first edit">Auto edit</button>
         <button onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">Undo</button>
         <button onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">Redo</button>
         {exporting ? (
@@ -238,7 +242,29 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
             </div>
           </div>
 
-          {selected && selected.track.kind !== 'video' && (
+          {selected && selected.track.kind === 'video' && (
+            <div className="panel">
+              <h3>Video clip</h3>
+              <label>
+                Punch in {Math.round(((selected.clip as VideoClip).zoom ?? 1) * 100)}%
+                <input type="range" min={1} max={1.6} step={0.01} value={(selected.clip as VideoClip).zoom ?? 1}
+                  onChange={(e) => updateClip({ zoom: Number(e.target.value) } as never, false)} onPointerUp={() => commit()} />
+              </label>
+              <label>
+                Focus left to right
+                <input type="range" min={0} max={1} step={0.01} value={(selected.clip as VideoClip).fx ?? 0.5}
+                  onChange={(e) => updateClip({ fx: Number(e.target.value) } as never, false)} onPointerUp={() => commit()} />
+              </label>
+              <label>
+                Focus top to bottom
+                <input type="range" min={0} max={1} step={0.01} value={(selected.clip as VideoClip).fy ?? 0.35}
+                  onChange={(e) => updateClip({ fy: Number(e.target.value) } as never, false)} onPointerUp={() => commit()} />
+              </label>
+              <button className="danger" onClick={remove}>Delete clip (closes the gap)</button>
+            </div>
+          )}
+
+          {selected && selected.track.kind !== 'video' && selected.track.kind !== 'cutout' && (
             <div className="panel">
               <h3>{selected.track.kind === 'captions' ? 'Caption' : 'Title'}</h3>
               <textarea
@@ -305,6 +331,7 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
           <input type="range" min={8} max={200} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
         </label>
       </div>
+      {autoOpen && <AutoEdit id={id} onClose={() => setAutoOpen(false)} onApplied={(p) => commit(() => p)} />}
       <Timeline
         project={project}
         time={pb.time}

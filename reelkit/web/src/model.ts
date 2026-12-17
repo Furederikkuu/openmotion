@@ -1,7 +1,8 @@
 // ReelKit project model. Mirrors engine/reelkit_engine/project.py.
 
 export type Word = { text: string; start: number; end: number };
-export type VideoClip = { id: string; start: number; in: number; out: number };
+/** zoom > 1 punches in on the point (fx, fy), both 0..1 of the frame (default centre, upper third). */
+export type VideoClip = { id: string; start: number; in: number; out: number; zoom?: number; fx?: number; fy?: number };
 export type CaptionClip = { id: string; start: number; end: number; text: string; words: Word[] };
 export type TextClip = { id: string; start: number; end: number; text: string; style: string; y: number };
 export type AnyClip = VideoClip | CaptionClip | TextClip;
@@ -30,8 +31,8 @@ export function addCutoutTracks(p: Project): Project {
   const vi = p.tracks.findIndex((t) => t.kind === 'video');
   const tracks = [...p.tracks];
   tracks.splice(vi + 1, 0,
-    { id: 'behind', kind: 'text', name: 'Text behind you', clips: [] },
-    { id: 'cutout', kind: 'cutout', name: 'You (cut out)', clips: [] },
+    { id: 'behind', kind: 'text', name: 'Behind you', clips: [] },
+    { id: 'cutout', kind: 'cutout', name: 'You', clips: [] },
   );
   return { ...p, tracks };
 }
@@ -180,6 +181,15 @@ export function rippleOverlay<T extends CaptionClip | TextClip>(clips: T[], remo
     }
   }
   return out;
+}
+
+export function videoTransform(c: VideoClip | undefined): string {
+  const z = c?.zoom ?? 1;
+  if (z === 1) return 'none';
+  const fx = c?.fx ?? 0.5;
+  const fy = c?.fy ?? 0.35;
+  // Scale around the focus point; matches the exporter's crop.
+  return `translate(${(0.5 - fx) * (z - 1) * 100}%, ${(0.5 - fy) * (z - 1) * 100}%) scale(${z})`;
 }
 
 export function activeWordIndex(c: CaptionClip, t: number): number {

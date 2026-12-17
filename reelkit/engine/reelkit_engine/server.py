@@ -234,6 +234,57 @@ def create_app(projects_dir: Path, model: str = "medium", language: str = "tl") 
         threading.Thread(target=run_cutout, args=(job, d), daemon=True).start()
         return {"job": job["id"]}
 
+    def run_auto_edit(job: dict, folder: Path, mode: str, instructions: str, ref: Path | None) -> None:
+        from .agent import claude_auto_edit
+        from .autoedit import quick_auto_edit
+        from .style import extract_style
+
+        try:
+            if ref is not None:
+                jobs.update(job, message="Studying the reference video", progress=0.05)
+                st = extract_style(ref, folder / "style")
+                jobs.update(job, message=f"Reference: {st['shots']} shots, about {st['averageShot'] or 0:.1f}s each")
+            if mode == "claude":
+                summary = claude_auto_edit(folder, instructions, on_message=lambda m: jobs.update(job, message=m))
+            else:
+                project = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+                every = 4.0
+                if ref is not None:
+                    st = json.loads((folder / "style" / "stats.json").read_text(encoding="utf-8"))
+                    every = max(1.5, min(8.0, st.get("averageShot") or 4.0))
+                r = quick_auto_edit(project, every=every)
+                _write_json(folder / "project.json", project)
+                summary = (f"Split into {r['splits']} more clips, {r['punchIns']} punch-ins"
+                           + (", added a hook title." if r["hookTitle"] else "."))
+            jobs.update(job, state="done", progress=1.0, message=summary)
+        except Exception as exc:
+            traceback.print_exc()
+            jobs.update(job, state="error", error=str(exc), message="Failed")
+
+    @app.post("/api/projects/{pid}/auto-edit")
+    def auto_edit(pid: str, mode: str = Form("quick"), instructions: str = Form(""),
+                  reference: UploadFile | None = File(None)):
+        d = project_dir(pid)
+        if mode not in {"quick", "claude"}:
+            raise HTTPException(400, "mode must be quick or claude")
+        if mode == "claude":
+            from .agent import find_claude
+            try:
+                find_claude()
+            except RuntimeError as exc:
+                raise HTTPException(400, str(exc))
+        ref = None
+        if reference is not None and reference.filename:
+            ext = Path(reference.filename).suffix.lower()
+            if ext not in VIDEO_EXT:
+                raise HTTPException(400, "The reference must be a video file.")
+            ref = d / f"reference{ext}"
+            with open(ref, "wb") as fh:
+                shutil.copyfileobj(reference.file, fh, 1 << 20)
+        job = jobs.create("auto-edit", pid)
+        threading.Thread(target=run_auto_edit, args=(job, d, mode, instructions, ref), daemon=True).start()
+        return {"job": job["id"]}
+
     @app.get("/api/projects/{pid}/transcript")
     def get_transcript(pid: str):
         d = project_dir(pid)

@@ -183,7 +183,10 @@ def timeline_segments(project: dict) -> list[dict]:
             continue
         if start - t > 0.02:
             segs.append({"gap": round(start - t, 3)})
-        segs.append({"in": round(c["in"] + skip, 3), "out": c["out"]})
+        seg = {"in": round(c["in"] + skip, 3), "out": c["out"]}
+        if c.get("zoom", 1) and abs(c.get("zoom", 1) - 1) > 1e-3:
+            seg.update(zoom=c["zoom"], fx=c.get("fx", 0.5), fy=c.get("fy", 0.35))
+        segs.append(seg)
         t = start + c["out"] - c["in"] - skip
     end = max([t] + [c["end"] for tr in project["tracks"] if tr["kind"] != "video" and not tr.get("hidden") for c in tr["clips"]])
     if end - t > 0.02:
@@ -223,8 +226,14 @@ def render_project(project_dir: str | Path, out: str | Path | None = None, progr
         fitv = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"
     else:
         fitv = f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2"
-    norm_v = f"{fitv},fps={fps},setsar=1,format=yuv420p"
     norm_a = "aformat=sample_rates=48000:channel_layouts=stereo"
+    def punch(s: dict) -> str:
+        z = s.get("zoom")
+        if not z:
+            return ""
+        zw, zh = int(round(W * z / 2)) * 2, int(round(H * z / 2)) * 2
+        return f",scale={zw}:{zh},crop={W}:{H}:{(zw - W) * s['fx']:.1f}:{(zh - H) * s['fy']:.1f}"
+
     parts, labels = [], []
     for i, s in enumerate(segs):
         if "gap" in s:
@@ -234,11 +243,11 @@ def render_project(project_dir: str | Path, out: str | Path | None = None, progr
                 parts.append(f"color=c=black:s={W}x{H}:r={fps}:d={s['gap']},setsar=1,format=gray[m{i}]")
         else:
             if meta["hasVideo"]:
-                parts.append(f"[0:v]trim=start={s['in']}:end={s['out']},setpts=PTS-STARTPTS,{norm_v}[v{i}]")
+                parts.append(f"[0:v]trim=start={s['in']}:end={s['out']},setpts=PTS-STARTPTS,{fitv}{punch(s)},fps={fps},setsar=1,format=yuv420p[v{i}]")
             else:
                 parts.append(f"color=c=black:s={W}x{H}:r={fps}:d={s['out'] - s['in']:.3f},setsar=1,format=yuv420p[v{i}]")
             if cut_i is not None:
-                parts.append(f"[1:v]trim=start={s['in']}:end={s['out']},setpts=PTS-STARTPTS,{fitv},fps={fps},setsar=1,format=gray[m{i}]")
+                parts.append(f"[1:v]trim=start={s['in']}:end={s['out']},setpts=PTS-STARTPTS,{fitv}{punch(s)},fps={fps},setsar=1,format=gray[m{i}]")
             if meta["hasAudio"]:
                 parts.append(f"[0:a]atrim=start={s['in']}:end={s['out']},asetpts=PTS-STARTPTS,{norm_a}[a{i}]")
             else:

@@ -12,8 +12,8 @@ This folder is independent of the OpenMotion app in the rest of this repository.
 | 3 | Editor app with layered timeline and preview (`web/`) | Done |
 | 4 | Brand caption presets and MP4 export | Done |
 | 5 | Person cut-out with text behind the speaker | Done |
-| 6 | One-click auto edit with Claude and style copying | Next |
-| 7 | Windows start script and how-to | Planned |
+| 6 | One-click auto edit with Claude and style copying | Done |
+| 7 | Windows start script and how-to | Next |
 
 ## Editor
 
@@ -39,6 +39,19 @@ Caption and title looks live in `web/src/styles.json`, shared by the preview and
 **Cut me out** separates the speaker from the background with MediaPipe's selfie segmenter (a 250 KB model downloaded once from Google's model storage; it runs on the laptop, about 1.5x real time on 4 CPU cores). It saves `mask.mp4` for the export and `person.webm` (with transparency) for the preview, then adds two tracks above the video: **Text behind you** and **You (cut out)**. Text on the first one appears behind the person; captions and titles on tracks above stay in front. The **Big serif** looks (DM Serif Display) suit this effect.
 
 On Linux, MediaPipe needs the system EGL library (`apt install libegl1`); Windows and macOS need nothing extra.
+
+## Auto edit
+
+**Auto edit** in the editor has two modes. Either way the result lands on the timeline as one step you can undo.
+
+- **Quick** (no AI): splits long clips at sentence ends (or every 4 seconds), alternates normal and punched-in framing, and adds a hook title from the first sentence.
+- **With Claude**: runs Claude Code on this computer (`claude -p`), signed in with your own Claude subscription, so there is no API key and no extra cost per edit. Claude gets only file tools inside the project folder and edits `project.json` following `BRIEF.md`, which ReelKit writes with your instructions, the format and the allowed looks. ReelKit then validates the project; Claude gets one turn to fix any problems, otherwise the previous version is restored. Install Claude Code and run `claude` once to sign in first.
+
+**Copy a reference reel**: attach a reference video in the Auto edit window. ReelKit measures its cuts and saves a contact sheet and one frame per shot into `style/`. Quick mode matches the average shot length; Claude also looks at the frames and copies the pacing, titles and closest caption look (never the reference's words or branding).
+
+Every video clip can also be punched in by hand: select it and use **Punch in** and the focus sliders.
+
+Command line: `python -m reelkit_engine autoedit PROJECT_DIR [--claude --instructions "..."] [--reference REF.mp4]` and `python -m reelkit_engine validate PROJECT_DIR`.
 
 ## Engine: transcription and dead-air cutting
 

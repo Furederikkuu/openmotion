@@ -176,6 +176,41 @@ def main(argv=None) -> None:
 
     sp.set_defaults(fn=run_export)
 
+    sp = sub.add_parser("autoedit", help="auto edit project.json (quick rules, or Claude with --claude)")
+    sp.add_argument("project"); sp.add_argument("--claude", action="store_true")
+    sp.add_argument("--instructions", default=""); sp.add_argument("--reference", help="reel whose style to copy")
+
+    def run_autoedit(a):
+        proj = Path(a.project).resolve()
+        if a.reference:
+            from .style import extract_style
+            print(extract_style(a.reference, proj / "style"))
+        if a.claude:
+            from .agent import claude_auto_edit
+            print(claude_auto_edit(proj, a.instructions, on_message=print))
+        else:
+            from .autoedit import quick_auto_edit
+            data = _read(proj / "project.json")
+            print(quick_auto_edit(data))
+            _write(proj / "project.json", data)
+
+    sp.set_defaults(fn=run_autoedit)
+
+    sp = sub.add_parser("validate", help="check project.json")
+    sp.add_argument("project")
+
+    def run_validate(a):
+        from .autoedit import validate
+        errs = validate(_read(Path(a.project) / "project.json"))
+        print("\n".join(errs) if errs else "project.json is valid")
+        sys.exit(1 if errs else 0)
+
+    sp.set_defaults(fn=run_validate)
+
+    sp = sub.add_parser("style", help="extract a reference reel's pacing and frames")
+    sp.add_argument("reference"); sp.add_argument("-o", "--output", required=True)
+    sp.set_defaults(fn=lambda a: print(__import__("reelkit_engine.style", fromlist=["x"]).extract_style(a.reference, a.output)))
+
     sp = sub.add_parser("serve", help="start the editor in your browser")
     sp.add_argument("--port", type=int, default=4220)
     sp.add_argument("--projects", help="folder for projects (default: Videos/ReelKit)")

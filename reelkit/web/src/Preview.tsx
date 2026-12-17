@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { activeWordIndex, type Project } from './model';
+import { activeWordIndex, videoAt, videoTransform, type Project } from './model';
 import { captionStyle, titleStyle, type TextLook } from './styles';
 
 type Props = { project: Project; time: number; src: string; video: RefObject<HTMLVideoElement | null> };
@@ -69,7 +69,8 @@ export function Preview({ project, time, src, video, cutoutSrc }: Props2) {
   const size = useFit(box, cw, ch);
   const scale = size.width / cw;
   const cs = captionStyle(project.captionStyle);
-  const fit = { objectFit: project.canvas.fit === 'contain' ? 'contain' : 'cover' } as const;
+  const transform = videoTransform(videoAt(project, time)?.clip);
+  const fit = { objectFit: project.canvas.fit === 'contain' ? 'contain' : 'cover', transform } as const;
   const showCutout = !!cutoutSrc && project.tracks.some((t) => t.kind === 'cutout' && !t.hidden);
   useFollow(video, person, showCutout);
 

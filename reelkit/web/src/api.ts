@@ -36,5 +36,12 @@ export const api = {
   },
   exportStart: (id: string) => fetch(`/api/projects/${id}/export`, { method: 'POST' }).then((r) => json<{ job: string }>(r)),
   cutoutStart: (id: string) => fetch(`/api/projects/${id}/cutout`, { method: 'POST' }).then((r) => json<{ job: string }>(r)),
+  autoEdit: (id: string, o: { mode: string; instructions: string; reference: File | null }) => {
+    const fd = new FormData();
+    fd.append('mode', o.mode);
+    fd.append('instructions', o.instructions);
+    if (o.reference) fd.append('reference', o.reference);
+    return fetch(`/api/projects/${id}/auto-edit`, { method: 'POST', body: fd }).then((r) => json<{ job: string }>(r));
+  },
   mediaUrl: (id: string, file: string) => `/api/projects/${id}/media/${encodeURIComponent(file)}`,
 };
