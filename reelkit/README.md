@@ -9,11 +9,24 @@ This folder is independent of the OpenMotion app in the rest of this repository.
 | Step | What | State |
 |---|---|---|
 | 2 | Local Taglish transcription and dead-air cutting (`engine/`) | Done |
-| 3 | Editor app with layered timeline and preview | Next |
-| 4 | Brand caption presets and MP4 export | Planned |
+| 3 | Editor app with layered timeline and preview (`web/`) | Done |
+| 4 | Brand caption presets and MP4 export | Next |
 | 5 | Person cut-out with text behind the speaker | Planned |
 | 6 | One-click auto edit with Claude and style copying | Planned |
 | 7 | Windows start script and how-to | Planned |
+
+## Editor
+
+```sh
+cd reelkit/engine
+python -m reelkit_engine serve
+```
+
+This opens ReelKit at http://127.0.0.1:4220. Drop a raw clip in; it is transcribed, the dead air is cut and captions are added, then it opens on the timeline. Projects are saved in `Videos/ReelKit` (change with `--projects` or `REELKIT_PROJECTS`).
+
+On the timeline: drag clips to move them, drag their edges to trim, `S` splits at the playhead (the selected clip, or everything under the playhead), `Delete` removes the selected clip (deleting video closes the gap and pulls the captions along), `Space` plays, arrow keys step a frame (`Shift` for a second), `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo. Click a transcript line to jump to it; select a caption or title to edit its text. Every change saves automatically.
+
+The editor is a React app in `web/`. The built copy in `web/dist` is committed so the laptop needs no Node.js; after changing it, run `npm install && npm run build` in `web/`. Fonts are Manrope and Archivo Black (SIL Open Font License, see `web/public/fonts`).
 
 ## Engine: transcription and dead-air cutting
 

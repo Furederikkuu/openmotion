@@ -1,0 +1,38 @@
+import type { Project } from './model';
+
+export type ProjectSummary = { id: string; name: string; state: string; error?: string; job?: string; updated: number };
+export type Job = { id: string; state: 'running' | 'done' | 'error'; progress: number; message: string; error: string | null };
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    let msg = res.statusText;
+    try {
+      msg = (await res.json()).detail ?? msg;
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(msg);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => fetch('/api/health').then((r) => json<{ projectsDir: string; model: string; language: string }>(r)),
+  list: () => fetch('/api/projects').then((r) => json<ProjectSummary[]>(r)),
+  get: (id: string) => fetch(`/api/projects/${id}`).then((r) => json<Project>(r)),
+  save: (id: string, p: Project) =>
+    fetch(`/api/projects/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).then((r) =>
+      json<{ ok: true }>(r),
+    ),
+  job: (id: string) => fetch(`/api/jobs/${id}`).then((r) => json<Job>(r)),
+  create: (file: File, opts: { name: string; lang: string; size: string; maxGap: number }) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('name', opts.name);
+    fd.append('lang', opts.lang);
+    fd.append('size', opts.size);
+    fd.append('max_gap', String(opts.maxGap));
+    return fetch('/api/projects', { method: 'POST', body: fd }).then((r) => json<{ id: string; job: string }>(r));
+  },
+  mediaUrl: (id: string, file: string) => `/api/projects/${id}/media/${encodeURIComponent(file)}`,
+};

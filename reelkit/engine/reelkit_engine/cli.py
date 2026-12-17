@@ -5,6 +5,7 @@
   python -m reelkit_engine render PROJECT_DIR [-o out.mp4]
   python -m reelkit_engine srt PROJECT_DIR [--edited] [-o captions.srt]
   python -m reelkit_engine autocut INPUT -p PROJECT_DIR   (all of the above in one go)
+  python -m reelkit_engine serve [--port 4220]            (open the editor)
 """
 from __future__ import annotations
 
@@ -163,6 +164,19 @@ def main(argv=None) -> None:
     sp.set_defaults(fn=cmd_srt)
     sp = sub.add_parser("autocut"); transcribe_opts(sp); cut_opts(sp); sp.add_argument("--max-words", type=int, default=4)
     sp.set_defaults(fn=cmd_autocut)
+
+    sp = sub.add_parser("serve", help="start the editor in your browser")
+    sp.add_argument("--port", type=int, default=4220)
+    sp.add_argument("--projects", help="folder for projects (default: Videos/ReelKit)")
+    sp.add_argument("--model", default="medium")
+    sp.add_argument("--language", default="tl")
+    sp.add_argument("--no-browser", action="store_true")
+
+    def run_serve(a):
+        from .server import serve
+        serve(a.port, a.projects, a.model, a.language, not a.no_browser)
+
+    sp.set_defaults(fn=run_serve)
 
     args = p.parse_args(argv)
     args.fn(args)
