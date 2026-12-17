@@ -1,6 +1,6 @@
 """ReelKit engine command line.
 
-  python -m reelkit_engine transcribe INPUT -p PROJECT_DIR [--model medium] [--language tl]
+  python -m reelkit_engine transcribe INPUT -p PROJECT_DIR [--model turbo] [--language tl]
   python -m reelkit_engine cut PROJECT_DIR [--max-gap 0.35] [--pad 0.08] [--filler ano ...]
   python -m reelkit_engine render PROJECT_DIR [-o out.mp4]
   python -m reelkit_engine srt PROJECT_DIR [--edited] [-o captions.srt]
@@ -146,7 +146,7 @@ def main(argv=None) -> None:
     def transcribe_opts(sp):
         sp.add_argument("input")
         sp.add_argument("-p", "--project", required=True, help="project folder to write into")
-        sp.add_argument("--model", default="medium", help="Whisper size: tiny, base, small, medium (default), large-v3, turbo")
+        sp.add_argument("--model", default="turbo", help="Whisper size: tiny, base, small, medium, large-v3, turbo (default)")
         sp.add_argument("--language", default="tl", help="speech language code; tl works well for Taglish")
         sp.add_argument("--threads", type=int, default=4)
         sp.add_argument("--min-silence", type=float, default=0.25, help="pause length that splits phrases")
@@ -214,7 +214,7 @@ def main(argv=None) -> None:
     sp = sub.add_parser("serve", help="start the editor in your browser")
     sp.add_argument("--port", type=int, default=4220)
     sp.add_argument("--projects", help="folder for projects (default: Videos/ReelKit)")
-    sp.add_argument("--model", default="medium")
+    sp.add_argument("--model", default="turbo")
     sp.add_argument("--language", default="tl")
     sp.add_argument("--no-browser", action="store_true")
 

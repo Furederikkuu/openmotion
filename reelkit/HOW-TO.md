@@ -21,6 +21,10 @@
 
 Projects are saved automatically in `Videos\ReelKit`.
 
+## Fixing words the captions keep getting wrong
+
+Open `corrections.txt` in your ReelKit projects folder (Videos\ReelKit) and add one line per fix, like `Local Garage = Lokal Garage`. New imports use it. For a clip you already imported, click the caption on the timeline and edit the text.
+
 ## If something goes wrong
 
 - "FFmpeg was not found": run `winget install Gyan.FFmpeg`, then close and reopen the black window.

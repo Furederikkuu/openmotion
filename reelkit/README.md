@@ -69,7 +69,7 @@ pip install -r requirements.txt
 python -m reelkit_engine autocut "C:/Users/me/Videos/raw.mp4" -p projects/my-reel
 ```
 
-The first run downloads the free speech models (about 1 GB for Whisper medium) from the sherpa-onnx GitHub releases into `~/.reelkit/models` (change with `REELKIT_MODELS`).
+The first run downloads the free speech models (about 560 MB for Whisper turbo, the default) from the sherpa-onnx GitHub releases into `~/.reelkit/models` (change with `REELKIT_MODELS`).
 
 `autocut` writes into the project folder:
 
@@ -81,7 +81,8 @@ The first run downloads the free speech models (about 1 GB for Whisper medium) f
 The steps can also run one at a time: `transcribe`, `cut`, `render`, `srt`. Run `python -m reelkit_engine <step> -h` for options. Useful ones:
 
 - `--language tl` (default) handles Taglish; use `en` for English-only clips.
-- `--model small` is about 3x faster than `medium`, a little less accurate. `--model turbo` (a 560 MB download) is the most accurate for Taglish and still runs well on a laptop CPU.
+- `turbo` is the default: the most accurate for Taglish and about 3x faster than `medium` on a laptop CPU. `--model small` is quicker still, less accurate.
+- Captions get a few automatic fixes: lines Whisper invents over music ("Thank you very much.") are dropped, and known Taglish misses such as "dandil" become "released". Add your own in `corrections.txt` in the projects folder, one `wrong = right` per line; they apply to new imports.
 - `--max-gap 0.35` keeps pauses up to this many seconds; lower it for a tighter, faster edit.
 - `--filler ano --filler parang` also cuts those words when said on their own.
 

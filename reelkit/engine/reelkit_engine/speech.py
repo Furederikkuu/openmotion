@@ -20,6 +20,18 @@ MAX_CHUNK_SEC = 25.0  # Whisper reads at most 30 s at a time
 MAX_TOKENS_PER_SECOND = "20"
 # Whisper's notes for non-speech: [Music], (singing), ♪ ... ♪, [musika] and similar.
 NON_SPEECH = re.compile(r"[♪♫][^♪♫]*[♪♫]|\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|[♪♫]+")
+# Lines Whisper invents over music or noise. A phrase made only of these is dropped.
+HALLUCINATIONS = (
+    "thank you", "thank you very much", "thank you so much", "thanks for watching",
+    "thank you for watching", "please subscribe", "subscribe", "like and subscribe",
+    "i don't think you should watch video", "bye", "you",
+)
+_HALLU = re.compile(r"^(?:(?:%s)[\s.,!?]*)+$" % "|".join(re.escape(h) for h in HALLUCINATIONS))
+# Words Whisper keeps getting wrong in Taglish car/motor talk: (pattern, replacement).
+CORRECTIONS: list[tuple[str, str]] = [
+    (r"ma-?dand[aeiou]?l", "ma-release"),
+    (r"dand(?:il|el|le|ol)", "released"),
+]
 
 
 @dataclass
@@ -99,6 +111,40 @@ def clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip(" -")
 
 
+def is_hallucination(text: str) -> bool:
+    return bool(_HALLU.match(text.lower().strip()))
+
+
+def load_corrections(path) -> list[tuple[str, str]]:
+    """Read extra fixes from a text file, one per line: `wrong = right`.
+    Lines starting with # are notes. Matching ignores case and whole words only."""
+    out: list[tuple[str, str]] = []
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        wrong, right = (x.strip() for x in line.split("=", 1))
+        if wrong:
+            out.append((re.escape(wrong), right))
+    return out
+
+
+def apply_corrections(text: str, corrections: list[tuple[str, str]]) -> str:
+    def fix(right):
+        def sub(m):
+            w = m.group(0)
+            return right[:1].upper() + right[1:] if w[:1].isupper() and right[:1].islower() else right
+        return sub
+
+    for pattern, right in corrections:
+        text = re.sub(r"(?<![\w-])" + pattern + r"(?![\w-])", fix(right), text, flags=re.IGNORECASE)
+    return text
+
+
 def _spread_words(text: str, start: float, end: float) -> list[dict]:
     words = text.split()
     if not words:
@@ -128,7 +174,9 @@ class Transcriber:
             num_threads=threads,
         )
 
-    def transcribe(self, audio: np.ndarray, phrases: list[Phrase], progress=None) -> list[dict]:
+    def transcribe(self, audio: np.ndarray, phrases: list[Phrase], progress=None,
+                   corrections: list[tuple[str, str]] | None = None) -> list[dict]:
+        fixes = CORRECTIONS + list(corrections or [])
         segments = []
         for n, ph in enumerate(phrases):
             a, b = int(ph.start * SAMPLE_RATE), int(ph.end * SAMPLE_RATE)
@@ -138,6 +186,9 @@ class Transcriber:
             stream.accept_waveform(SAMPLE_RATE, audio[a:b])
             self.recognizer.decode_stream(stream)
             text = clean_text(stream.result.text)
+            if is_hallucination(text):
+                text = ""
+            text = apply_corrections(text, fixes)
             if progress:
                 progress(n + 1, len(phrases), text)
             if not text:

@@ -70,7 +70,14 @@ class Jobs:
             return dict(j) if j else None
 
 
-def create_app(projects_dir: Path, model: str = "medium", language: str = "tl") -> FastAPI:
+CORRECTIONS_HELP = """# ReelKit caption fixes. One per line: wrong word = right word
+# Every new import applies these to its captions. Matching ignores upper/lower case.
+# Example:
+# Local Garage = Lokal Garage
+"""
+
+
+def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -> FastAPI:
     projects_dir.mkdir(parents=True, exist_ok=True)
     app = FastAPI(title="ReelKit")
     jobs = Jobs()
@@ -85,9 +92,15 @@ def create_app(projects_dir: Path, model: str = "medium", language: str = "tl") 
             raise HTTPException(404, "Project not found")
         return d
 
+    def corrections_file() -> Path:
+        f = projects_dir / "corrections.txt"
+        if not f.exists():
+            f.write_text(CORRECTIONS_HELP, encoding="utf-8")
+        return f
+
     def run_import(job: dict, folder: Path, name: str, lang: str, size: str, max_gap: float) -> None:
         try:
-            from .speech import Transcriber, detect_speech
+            from .speech import Transcriber, detect_speech, load_corrections
 
             src = folder / "source.mp4" if (folder / "source.mp4").exists() else next(folder.glob("source.*"))
             meta = probe(src)
@@ -107,7 +120,7 @@ def create_app(projects_dir: Path, model: str = "medium", language: str = "tl") 
                 def progress(i, n, text):
                     jobs.update(job, message=f"Transcribing {i}/{n}", progress=0.1 + 0.85 * i / max(n, 1))
 
-                segments = tr.transcribe(audio, phrases, progress)
+                segments = tr.transcribe(audio, phrases, progress, load_corrections(corrections_file()))
             transcript = {
                 "schema": 1, "language": lang, "model": f"whisper-{size}",
                 "phrases": [[round(p.start, 3), round(p.end, 3)] for p in phrases], "segments": segments,
@@ -308,7 +321,7 @@ def create_app(projects_dir: Path, model: str = "medium", language: str = "tl") 
     return app
 
 
-def serve(port: int = 4220, projects: str | None = None, model: str = "medium", language: str = "tl",
+def serve(port: int = 4220, projects: str | None = None, model: str = "turbo", language: str = "tl",
           open_browser: bool = True) -> None:
     import uvicorn
     import webbrowser

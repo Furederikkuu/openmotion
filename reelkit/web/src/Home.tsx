@@ -7,7 +7,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [busy, setBusy] = useState<{ id: string; jobId: string; job: Job | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [lang, setLang] = useState('tl');
-  const [size, setSize] = useState('medium');
+  const [size, setSize] = useState('turbo');
   const [tight, setTight] = useState(0.35);
   const input = useRef<HTMLInputElement>(null);
 
@@ -64,7 +64,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="card progress">
           <div className="bar"><div style={{ width: `${Math.round((busy.job?.progress ?? 0) * 100)}%` }} /></div>
           <p>{busy.job?.message ?? 'Working'}…</p>
-          <p className="muted small">Transcribing runs on this computer. A 1-minute clip takes about 20 to 60 seconds with the medium model.</p>
+          <p className="muted small">Transcribing runs on this computer. A 1-minute clip takes about a minute with the turbo model.</p>
         </div>
       ) : (
         <div
@@ -88,9 +88,9 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
             </label>
             <label>Accuracy
               <select value={size} onChange={(e) => setSize(e.target.value)}>
-                <option value="small">Fast (small)</option>
+                <option value="turbo">Best (turbo)</option>
                 <option value="medium">Good (medium)</option>
-                <option value="turbo">Best (turbo, slower)</option>
+                <option value="small">Fast (small)</option>
               </select>
             </label>
             <label>Pauses kept up to

@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from reelkit_engine.speech import Phrase, clean_text, split_long
+from reelkit_engine.speech import CORRECTIONS, Phrase, apply_corrections, clean_text, is_hallucination, load_corrections, split_long
 
 
 class SpeechTests(unittest.TestCase):
@@ -19,6 +19,28 @@ class SpeechTests(unittest.TestCase):
     def test_music_notes_removed(self):
         self.assertEqual(clean_text("[musika] Kanina pa (Singing) ♪ la la la ♪ boss"), "Kanina pa boss")
         self.assertEqual(clean_text("[Music]"), "")
+
+    def test_made_up_lines_dropped(self):
+        self.assertTrue(is_hallucination("Thank you very much."))
+        self.assertTrue(is_hallucination("Thank you. Thank you very much."))
+        self.assertTrue(is_hallucination("I don't think you should watch video."))
+        self.assertFalse(is_hallucination("Thank you po, boss"))
+
+    def test_corrections(self):
+        self.assertEqual(apply_corrections("Dandil na sila boss", CORRECTIONS), "Released na sila boss")
+        self.assertEqual(apply_corrections("Puro dandel na 'to", CORRECTIONS), "Puro released na 'to")
+        self.assertEqual(apply_corrections("gusto nyo madandil si", CORRECTIONS), "gusto nyo ma-release si")
+        self.assertEqual(apply_corrections("Daniel, dandiling", CORRECTIONS), "Daniel, dandiling")
+
+    def test_user_corrections_file(self):
+        import tempfile, os
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
+            f.write("# note\nLocal Garage = Lokal Garage\nbad line\n")
+        try:
+            fixes = load_corrections(f.name)
+        finally:
+            os.unlink(f.name)
+        self.assertEqual(apply_corrections("si local garage na", fixes), "si Lokal Garage na")
 
 
 if __name__ == "__main__":
