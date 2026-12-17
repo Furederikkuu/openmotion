@@ -82,7 +82,7 @@ The steps can also run one at a time: `transcribe`, `cut`, `render`, `srt`. Run 
 
 - `--language tl` (default) handles Taglish; use `en` for English-only clips.
 - `turbo` is the default: the most accurate for Taglish and about 3x faster than `medium` on a laptop CPU. `--model small` is quicker still, less accurate.
-- Captions get a few automatic fixes: lines Whisper invents over music ("Thank you very much.") are dropped, and known Taglish misses such as "dandil" become "released". Add your own in `corrections.txt` in the projects folder, one `wrong = right` per line; they apply to new imports.
+- Captions get a few automatic fixes: lines Whisper invents over music ("Thank you very much.") are dropped, and known Taglish misses such as "dandil" become "released". Add your own in `corrections.txt` in the projects folder, one `wrong = right` per line; they apply to new imports. The brand name "Lokal Garage" is fixed automatically.
 - `--max-gap 0.35` keeps pauses up to this many seconds; lower it for a tighter, faster edit.
 - `--filler ano --filler parang` also cuts those words when said on their own.
 

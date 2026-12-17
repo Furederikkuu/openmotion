@@ -31,6 +31,8 @@ _HALLU = re.compile(r"^(?:(?:%s)[\s.,!?]*)+$" % "|".join(re.escape(h) for h in H
 CORRECTIONS: list[tuple[str, str]] = [
     (r"ma-?dand[aeiou]?l", "ma-release"),
     (r"dand(?:il|el|le|ol)", "released"),
+    (r"lo[ck]al garage", "Lokal Garage"),
+    (r"assurance,? (?:piece|fees) of min[de]", "assurance, peace of mind"),
 ]
 
 
@@ -120,7 +122,8 @@ def load_corrections(path) -> list[tuple[str, str]]:
     Lines starting with # are notes. Matching ignores case and whole words only."""
     out: list[tuple[str, str]] = []
     try:
-        lines = open(path, encoding="utf-8").read().splitlines()
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
     except OSError:
         return out
     for line in lines:

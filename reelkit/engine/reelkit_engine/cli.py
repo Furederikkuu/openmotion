@@ -34,7 +34,8 @@ def _write(path: Path, data: dict) -> None:
 
 
 def cmd_transcribe(args) -> Path:
-    from .speech import Transcriber, detect_speech
+    from .server import default_projects_dir
+    from .speech import Transcriber, detect_speech, load_corrections
 
     src = Path(args.input).resolve()
     proj = Path(args.project).resolve()
@@ -51,7 +52,7 @@ def cmd_transcribe(args) -> Path:
     def progress(i, n, text):
         print(f"  [{i}/{n}] {text}")
 
-    segments = tr.transcribe(audio, phrases, progress)
+    segments = tr.transcribe(audio, phrases, progress, load_corrections(default_projects_dir() / "corrections.txt"))
     print(f"Transcribed in {time.time() - t0:.0f}s")
     _write(proj / "source.json", {"schema": SCHEMA, "path": str(src), **meta})
     _write(proj / "transcript.json", {

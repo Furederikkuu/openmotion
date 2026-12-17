@@ -79,6 +79,8 @@ CORRECTIONS_HELP = """# ReelKit caption fixes. One per line: wrong word = right 
 
 def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -> FastAPI:
     projects_dir.mkdir(parents=True, exist_ok=True)
+    if not (projects_dir / "corrections.txt").exists():
+        (projects_dir / "corrections.txt").write_text(CORRECTIONS_HELP, encoding="utf-8")
     app = FastAPI(title="ReelKit")
     jobs = Jobs()
     transcribers: dict[tuple, object] = {}

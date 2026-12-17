@@ -31,6 +31,8 @@ class SpeechTests(unittest.TestCase):
         self.assertEqual(apply_corrections("Puro dandel na 'to", CORRECTIONS), "Puro released na 'to")
         self.assertEqual(apply_corrections("gusto nyo madandil si", CORRECTIONS), "gusto nyo ma-release si")
         self.assertEqual(apply_corrections("Daniel, dandiling", CORRECTIONS), "Daniel, dandiling")
+        self.assertEqual(apply_corrections("si Local Garage, assurance piece of mine", CORRECTIONS),
+                         "si Lokal Garage, assurance, peace of mind")
 
     def test_user_corrections_file(self):
         import tempfile, os
