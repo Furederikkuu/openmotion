@@ -82,7 +82,7 @@ The steps can also run one at a time: `transcribe`, `cut`, `render`, `srt`. Run 
 
 - `--language tl` (default) handles Taglish; use `en` for English-only clips.
 - Language: `taglish` (default), `tl` (Tagalog only) or `en`. Taglish and Tagalog both use Whisper's Tagalog mode; the choice tells the proofreader how to spell.
-- `turbo` is the default model: good for Taglish and about 3x faster than `medium`. `large-v3` (1 GB download) is the most accurate but about 3x slower than real time on a laptop CPU.
+- `turbo` is the default model: good for Taglish and about 3x faster than `medium`. `--model large-v3` (CLI only, 1 GB) was about 7x slower than turbo on a laptop and not clearly better on Taglish.
 - **Proofread with Claude** (on by default when Claude Code is installed): after Whisper, Claude Code reads all caption lines with your `vocabulary.txt` (in the projects folder) and fixes misheard words, keeping timing. It uses your own Claude login, gets no tools, and only sees the caption text. CLI: `--proofread`.
 - Captions get a few automatic fixes: lines Whisper invents over music ("Thank you very much.") are dropped, and known Taglish misses such as "dandil" become "released". Add your own in `corrections.txt` in the projects folder, one `wrong = right` per line; they apply to new imports. The brand name "Lokal Garage" is fixed automatically.
 - `--max-gap 0.35` keeps pauses up to this many seconds; lower it for a tighter, faster edit.

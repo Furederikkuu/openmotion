@@ -96,7 +96,6 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
             </label>
             <label>Accuracy
               <select value={size} onChange={(e) => setSize(e.target.value)}>
-                <option value="large-v3">Most accurate (large, slow)</option>
                 <option value="turbo">Best (turbo)</option>
                 <option value="medium">Good (medium)</option>
                 <option value="small">Fast (small)</option>
