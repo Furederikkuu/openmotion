@@ -265,7 +265,7 @@ def create_app(projects_dir: Path, model: str = "turbo", language: str = "taglis
                 jobs.update(job, message="Cutting you out of the background")
                 make_cutout(folder / project["source"]["file"], folder,
                             progress=lambda f: jobs.update(job, progress=round(f, 3)))
-            jobs.update(job, state="done", progress=1.0, message=proof_note or "Ready")
+            jobs.update(job, state="done", progress=1.0, message="Ready")
         except Exception as exc:
             traceback.print_exc()
             jobs.update(job, state="error", error=str(exc), message="Failed")
