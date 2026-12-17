@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .media import probe, require_ffmpeg
+from .media import filter_script_args, probe, require_ffmpeg
 
 REELKIT = Path(__file__).resolve().parents[2]
 STYLES_JSON = REELKIT / "web" / "src" / "styles.json"
@@ -271,7 +271,7 @@ def render_project(project_dir: str | Path, out: str | Path | None = None, progr
     cmd = [
         "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", src.name,
         *(["-i", "mask.mp4"] if cut_i is not None else []),
-        "-filter_complex_script", "export.filter.txt",
+        *filter_script_args("export.filter.txt"),
         "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
         "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
         "-progress", "pipe:1", str(out),

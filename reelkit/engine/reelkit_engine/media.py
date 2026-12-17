@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -16,6 +17,26 @@ def require_ffmpeg() -> None:
     for tool in ("ffmpeg", "ffprobe"):
         if shutil.which(tool) is None:
             raise RuntimeError(f"{tool} was not found. Install FFmpeg and make sure it is on PATH.")
+
+
+_FFMPEG_MAJOR: int | None = None
+
+
+def ffmpeg_major() -> int:
+    global _FFMPEG_MAJOR
+    if _FFMPEG_MAJOR is None:
+        out = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout
+        m = re.search(r"ffmpeg version n?(\d+)", out)
+        _FFMPEG_MAJOR = int(m.group(1)) if m else 7
+    return _FFMPEG_MAJOR
+
+
+def filter_script_args(path: str | Path) -> list[str]:
+    """Read a filter graph from a file. FFmpeg 7+ spells this `-/filter_complex FILE`
+    and newer versions removed the old `-filter_complex_script` option."""
+    if ffmpeg_major() >= 7:
+        return ["-/filter_complex", str(path)]
+    return ["-filter_complex_script", str(path)]
 
 
 def load_audio(path: str | Path, sample_rate: int = SAMPLE_RATE) -> np.ndarray:
@@ -72,7 +93,7 @@ def render_keep_ranges(src: str | Path, keep: list[tuple[float, float]], dst: st
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as fh:
         fh.write(graph)
         graph_file = fh.name
-    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-filter_complex_script", graph_file]
+    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), *filter_script_args(graph_file)]
     if v:
         cmd += ["-map", "[vout]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
     if a:

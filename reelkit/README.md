@@ -81,7 +81,7 @@ The first run downloads the free speech models (about 1 GB for Whisper medium) f
 The steps can also run one at a time: `transcribe`, `cut`, `render`, `srt`. Run `python -m reelkit_engine <step> -h` for options. Useful ones:
 
 - `--language tl` (default) handles Taglish; use `en` for English-only clips.
-- `--model small` is about 3x faster than `medium`, a little less accurate.
+- `--model small` is about 3x faster than `medium`, a little less accurate. `--model turbo` (a 560 MB download) is the most accurate for Taglish and still runs well on a laptop CPU.
 - `--max-gap 0.35` keeps pauses up to this many seconds; lower it for a tighter, faster edit.
 - `--filler ano --filler parang` also cuts those words when said on their own.
 

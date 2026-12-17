@@ -7,6 +7,7 @@ pauses of ~0.25 s), so word timing stays close enough for animated captions.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -14,7 +15,11 @@ import numpy as np
 from .media import SAMPLE_RATE
 from .models import vad_model, whisper_model
 
-MAX_CHUNK_SEC = 28.0  # Whisper reads at most 30 s at a time
+MAX_CHUNK_SEC = 25.0  # Whisper reads at most 30 s at a time
+# Fast Taglish runs above Whisper's default token budget per second of audio.
+MAX_TOKENS_PER_SECOND = "20"
+# Whisper's notes for non-speech: [Music], (singing), ♪ ... ♪, [musika] and similar.
+NON_SPEECH = re.compile(r"[♪♫][^♪♫]*[♪♫]|\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|[♪♫]+")
 
 
 @dataclass
@@ -60,7 +65,38 @@ def detect_speech(
         drain()
     vad.flush()
     drain()
-    return phrases
+    return split_long(phrases, audio)
+
+
+def split_long(phrases: list[Phrase], audio: np.ndarray, limit: float = MAX_CHUNK_SEC) -> list[Phrase]:
+    """The detector can return phrases longer than Whisper's 30 s window (fast speech
+    with no pauses); Whisper silently drops the rest. Split those at the quietest
+    moment near each limit."""
+    out: list[Phrase] = []
+    win = int(0.05 * SAMPLE_RATE)
+    for ph in phrases:
+        start = ph.start
+        while ph.end - start > limit:
+            # Look for the quietest 50 ms between 60% and 100% of the limit.
+            a = int((start + 0.6 * limit) * SAMPLE_RATE)
+            b = int((start + limit) * SAMPLE_RATE)
+            seg = audio[a:b]
+            if len(seg) >= win:
+                n = len(seg) // win
+                energy = (seg[: n * win].reshape(n, win) ** 2).mean(axis=1)
+                cut = (a + int(np.argmin(energy)) * win + win // 2) / SAMPLE_RATE
+            else:
+                cut = start + limit
+            out.append(Phrase(start, cut))
+            start = cut
+        out.append(Phrase(start, ph.end))
+    return out
+
+
+def clean_text(text: str) -> str:
+    """Drop music/singing notes and stray spacing from Whisper output."""
+    text = NON_SPEECH.sub(" ", text)
+    return re.sub(r"\s+", " ", text).strip(" -")
 
 
 def _spread_words(text: str, start: float, end: float) -> list[dict]:
@@ -97,9 +133,11 @@ class Transcriber:
         for n, ph in enumerate(phrases):
             a, b = int(ph.start * SAMPLE_RATE), int(ph.end * SAMPLE_RATE)
             stream = self.recognizer.create_stream()
+            if hasattr(stream, "set_option"):
+                stream.set_option("max_tokens_per_second", MAX_TOKENS_PER_SECOND)
             stream.accept_waveform(SAMPLE_RATE, audio[a:b])
             self.recognizer.decode_stream(stream)
-            text = stream.result.text.strip()
+            text = clean_text(stream.result.text)
             if progress:
                 progress(n + 1, len(phrases), text)
             if not text:
