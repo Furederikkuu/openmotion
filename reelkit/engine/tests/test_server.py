@@ -8,7 +8,7 @@ import numpy as np
 
 try:
     from fastapi.testclient import TestClient
-except ImportError:  # the engine's requirements include fastapi; skip if missing
+except Exception:  # needs fastapi + httpx; skip if missing
     TestClient = None
 
 from reelkit_engine import server

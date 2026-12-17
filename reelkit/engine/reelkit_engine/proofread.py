@@ -40,6 +40,10 @@ Payatas
 """
 
 
+NOT_SIGNED_IN = ("Claude Code isn't signed in on this computer. Open PowerShell, run `claude`, "
+                 "type /login and sign in, then import again")
+
+
 def load_vocabulary(path: Path) -> list[str]:
     try:
         with open(path, encoding="utf-8") as f:
@@ -94,10 +98,14 @@ def ask_claude(prompt: str, model: str | None = None, timeout: int = 300) -> str
            "--disallowedTools", "Bash,Edit,Write,Read,Glob,Grep,WebFetch,WebSearch,NotebookEdit,Task"]
     if model:
         cmd += ["--model", model]
-    with tempfile.TemporaryDirectory(prefix="reelkit-proof-") as empty:
+    # Windows can keep the folder busy for a moment after Claude exits; don't let the
+    # cleanup hide Claude's answer.
+    with tempfile.TemporaryDirectory(prefix="reelkit-proof-", ignore_cleanup_errors=True) as empty:
         proc = subprocess.run(cmd, input=prompt, cwd=empty, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=timeout)
     out = proc.stdout.strip()
+    if "not logged in" in (out + (proc.stderr or "")).lower() or "/login" in out:
+        raise RuntimeError(NOT_SIGNED_IN)
     try:
         result = json.loads(out)
     except json.JSONDecodeError:

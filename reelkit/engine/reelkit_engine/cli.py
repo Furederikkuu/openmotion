@@ -56,9 +56,12 @@ def cmd_transcribe(args) -> Path:
     if getattr(args, "proofread", False):
         from .proofread import load_vocabulary, proofread_segments
 
-        segments, changed = proofread_segments(segments, args.language,
-                                               load_vocabulary(default_projects_dir() / "vocabulary.txt"))
-        print(f"Claude fixed {changed} line(s)")
+        try:
+            segments, changed = proofread_segments(segments, args.language,
+                                                   load_vocabulary(default_projects_dir() / "vocabulary.txt"))
+            print(f"Claude fixed {changed} line(s)")
+        except Exception as exc:  # keep Whisper's captions
+            print(f"Proofreading skipped: {exc}")
     print(f"Transcribed in {time.time() - t0:.0f}s")
     _write(proj / "source.json", {"schema": SCHEMA, "path": str(src), **meta})
     _write(proj / "transcript.json", {

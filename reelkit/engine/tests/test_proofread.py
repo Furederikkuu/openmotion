@@ -43,6 +43,17 @@ class ProofreadTests(unittest.TestCase):
         self.assertIn("exactly 2 lines", p)
         self.assertIn("Never translate", build_prompt(["a"], "taglish", []))
 
+    def test_signed_out_message(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from reelkit_engine import proofread
+
+        fake = SimpleNamespace(returncode=1, stdout='{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}', stderr="")
+        with mock.patch.object(proofread, "find_claude", return_value="claude"), \
+                mock.patch.object(proofread.subprocess, "run", return_value=fake):
+            with self.assertRaisesRegex(RuntimeError, "isn't signed in"):
+                proofread.ask_claude("x")
+
     def test_language_choices(self):
         self.assertEqual(whisper_language("taglish"), "tl")
         self.assertEqual(whisper_language("tl"), "tl")
