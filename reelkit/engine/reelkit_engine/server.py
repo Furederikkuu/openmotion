@@ -191,6 +191,28 @@ def create_app(projects_dir: Path, model: str = "medium", language: str = "tl") 
         _write_json(d / "project.json", body)
         return {"ok": True}
 
+    export_lock = threading.Lock()
+
+    def run_export(job: dict, folder: Path) -> None:
+        from .render import render_project
+
+        try:
+            with export_lock:  # one export at a time keeps the laptop responsive
+                jobs.update(job, message="Rendering")
+                render_project(folder, folder / "export.mp4",
+                               progress=lambda f: jobs.update(job, progress=round(f, 3), message="Rendering"))
+            jobs.update(job, state="done", progress=1.0, message="Ready", file="export.mp4")
+        except Exception as exc:
+            traceback.print_exc()
+            jobs.update(job, state="error", error=str(exc), message="Failed")
+
+    @app.post("/api/projects/{pid}/export")
+    def export(pid: str):
+        d = project_dir(pid)
+        job = jobs.create("export", pid)
+        threading.Thread(target=run_export, args=(job, d), daemon=True).start()
+        return {"job": job["id"]}
+
     @app.get("/api/projects/{pid}/transcript")
     def get_transcript(pid: str):
         d = project_dir(pid)

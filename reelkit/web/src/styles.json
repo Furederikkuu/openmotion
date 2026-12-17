@@ -1,0 +1,15 @@
+{
+  "captions": [
+    { "id": "lokal", "label": "Lokal Garage", "font": "Manrope", "weight": 700, "size": 0.03, "color": "#FFFFFF", "outline": "transparent", "outlineWidth": 0, "box": "#0B0B0C", "uppercase": true, "letterSpacing": 0.02, "active": "#0B0B0C", "activeBox": "#FFFFFF", "activeWeight": 800, "y": 0.72 },
+    { "id": "clean", "label": "Clean", "font": "Manrope", "weight": 800, "size": 0.034, "color": "#FFFFFF", "outline": "#000000", "outlineWidth": 6, "box": null, "uppercase": false, "letterSpacing": 0, "active": "#4FD1FF", "activeBox": null, "activeWeight": 800, "y": 0.7 },
+    { "id": "pill", "label": "Pill", "font": "Manrope", "weight": 700, "size": 0.03, "color": "#FFFFFF", "outline": "transparent", "outlineWidth": 0, "box": "#1E1B4B", "uppercase": false, "letterSpacing": 0, "active": "#C4B5FD", "activeBox": null, "activeWeight": 700, "y": 0.72 },
+    { "id": "bold", "label": "Bold caps", "font": "Archivo Black", "weight": 400, "size": 0.04, "color": "#FFFFFF", "outline": "#000000", "outlineWidth": 8, "box": null, "uppercase": true, "letterSpacing": 0, "active": "#FF4D4D", "activeBox": null, "activeWeight": 400, "y": 0.68 }
+  ],
+  "titles": [
+    { "id": "lg-highlight", "label": "LG highlight bar", "font": "Manrope", "weight": 800, "size": 0.034, "color": "#0B0B0C", "outline": "transparent", "outlineWidth": 0, "box": "#FFFFFF", "uppercase": true, "letterSpacing": 0 },
+    { "id": "lg-bar", "label": "LG black bar", "font": "Manrope", "weight": 500, "size": 0.026, "color": "#FFFFFF", "outline": "transparent", "outlineWidth": 0, "box": "#0B0B0C", "uppercase": true, "letterSpacing": 0.04 },
+    { "id": "lg-label", "label": "LG spaced label", "font": "Manrope", "weight": 500, "size": 0.026, "color": "#0B0B0C", "outline": "transparent", "outlineWidth": 0, "box": null, "uppercase": true, "letterSpacing": 0.25 },
+    { "id": "hook", "label": "Hook", "font": "Archivo Black", "weight": 400, "size": 0.06, "color": "#FFFFFF", "outline": "#000000", "outlineWidth": 10, "box": null, "uppercase": true, "letterSpacing": 0 },
+    { "id": "serif-big", "label": "Big serif", "font": "Georgia", "weight": 700, "size": 0.12, "color": "#1E1B4B", "outline": "transparent", "outlineWidth": 0, "box": null, "uppercase": false, "letterSpacing": 0 }
+  ]
+}

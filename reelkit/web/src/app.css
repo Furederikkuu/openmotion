@@ -7,9 +7,9 @@
   --line: #2a2f3a;
   --text: #e8eaf0;
   --muted: #8b92a3;
-  --accent: #f5b301;
+  --accent: #ffffff;
   --video: #3b82f6;
-  --captions: #eab308;
+  --captions: #14b8a6;
   --text-clip: #a855f7;
   --danger: #ef4444;
   color-scheme: dark;
@@ -117,3 +117,4 @@ textarea { width: 100%; resize: vertical; }
 .edge.right { right: 0; }
 .clip:hover .edge { background: rgba(255, 255, 255, 0.25); }
 .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); z-index: 4; pointer-events: none; }
+.export-status { font-size: 13px; } .export-status a { color: var(--text); font-weight: 700; }

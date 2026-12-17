@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from './api';
+import { api, type Job } from './api';
 import {
   duration,
   newId,
@@ -33,6 +33,26 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
   const pb = usePlayback(project, video);
   const [sel, setSel] = useState<Selection>(null);
   const [zoom, setZoom] = useState(40);
+  const [exporting, setExporting] = useState<Job | null>(null);
+
+  const startExport = async () => {
+    try {
+      const { job } = await api.exportStart(id);
+      setExporting({ id: job, state: 'running', progress: 0, message: 'Starting', error: null });
+      const iv = setInterval(async () => {
+        try {
+          const j = await api.job(job);
+          setExporting(j);
+          if (j.state !== 'running') clearInterval(iv);
+        } catch (e) {
+          clearInterval(iv);
+          setExporting({ id: job, state: 'error', progress: 0, message: 'Failed', error: String((e as Error).message) });
+        }
+      }, 700);
+    } catch (e) {
+      setExporting({ id: 'x', state: 'error', progress: 0, message: 'Failed', error: String((e as Error).message) });
+    }
+  };
 
   const selected = useMemo(() => {
     if (!project || !sel) return null;
@@ -84,7 +104,7 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
 
   const addTitle = () => {
     const t = pb.time;
-    const clip: TextClip = { id: newId('t'), start: t, end: t + 2.5, text: 'Your hook here', style: 'hook', y: 0.2 };
+    const clip: TextClip = { id: newId('t'), start: t, end: t + 2.5, text: 'Your hook here', style: 'lg-highlight', y: 0.2 };
     commit((p) => {
       const has = p.tracks.some((tr) => tr.kind === 'text');
       const tracks = has ? p.tracks : [...p.tracks, { id: 'titles', kind: 'text', name: 'Titles', clips: [] } as Track];
@@ -150,7 +170,16 @@ export function Editor({ id, onExit }: { id: string; onExit: () => void }) {
         <div className="spacer" />
         <button onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">Undo</button>
         <button onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">Redo</button>
-        <button className="primary" disabled title="Export comes in the next step">Export MP4</button>
+        {exporting ? (
+          <span className="export-status">
+            {exporting.state === 'running' && `Exporting ${Math.round(exporting.progress * 100)}%`}
+            {exporting.state === 'done' && <a href={`${api.mediaUrl(id, 'export.mp4')}?v=${exporting.id}`} download={`${project.name}.mp4`}>Download MP4</a>}
+            {exporting.state === 'error' && <span className="error" title={exporting.error ?? ''}>Export failed</span>}
+          </span>
+        ) : null}
+        <button className="primary" onClick={startExport} disabled={exporting?.state === 'running' || saveState !== 'saved'} title={saveState !== 'saved' ? 'Waiting for the project to save' : 'Render captions, titles and cuts to MP4'}>
+          Export MP4
+        </button>
       </header>
 
       <div className="workspace">

@@ -10,8 +10,8 @@ This folder is independent of the OpenMotion app in the rest of this repository.
 |---|---|---|
 | 2 | Local Taglish transcription and dead-air cutting (`engine/`) | Done |
 | 3 | Editor app with layered timeline and preview (`web/`) | Done |
-| 4 | Brand caption presets and MP4 export | Next |
-| 5 | Person cut-out with text behind the speaker | Planned |
+| 4 | Brand caption presets and MP4 export | Done |
+| 5 | Person cut-out with text behind the speaker | Next |
 | 6 | One-click auto edit with Claude and style copying | Planned |
 | 7 | Windows start script and how-to | Planned |
 
@@ -27,6 +27,12 @@ This opens ReelKit at http://127.0.0.1:4220. Drop a raw clip in; it is transcrib
 On the timeline: drag clips to move them, drag their edges to trim, `S` splits at the playhead (the selected clip, or everything under the playhead), `Delete` removes the selected clip (deleting video closes the gap and pulls the captions along), `Space` plays, arrow keys step a frame (`Shift` for a second), `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo. Click a transcript line to jump to it; select a caption or title to edit its text. Every change saves automatically.
 
 The editor is a React app in `web/`. The built copy in `web/dist` is committed so the laptop needs no Node.js; after changing it, run `npm install && npm run build` in `web/`. Fonts are Manrope and Archivo Black (SIL Open Font License, see `web/public/fonts`).
+
+## Looks and export
+
+Caption and title looks live in `web/src/styles.json`, shared by the preview and the exporter. The Lokal Garage looks are monochrome, with no yellow: white caps on black bars, the spoken word flipped to a white bar with bold black text, a white highlight bar, a black bar and a wide-spaced label for titles.
+
+**Export MP4** renders the Main track cuts (gaps become black), scales to the 1080x1920 canvas, draws captions and titles with libass using the bundled fonts, and normalises sound to -14 LUFS. From the command line: `python -m reelkit_engine export PROJECT_DIR`.
 
 ## Engine: transcription and dead-air cutting
 

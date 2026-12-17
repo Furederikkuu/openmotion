@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { activeWordIndex, type CaptionClip, type Project, type TextClip } from './model';
-import { captionStyle, titleStyle } from './styles';
+import { captionStyle, titleStyle, type TextLook } from './styles';
 
 type Props = { project: Project; time: number; src: string; video: RefObject<HTMLVideoElement | null> };
 
@@ -21,6 +21,24 @@ function useFit(box: RefObject<HTMLDivElement | null>, w: number, h: number) {
 
 const stroke = (color: string, px: number): CSSProperties =>
   px > 0 && color !== 'transparent' ? { WebkitTextStroke: `${px}px ${color}`, paintOrder: 'stroke fill' } : {};
+
+function lookCss(l: TextLook, scale: number, px: number): CSSProperties {
+  return {
+    fontFamily: `'${l.font}', sans-serif`,
+    fontWeight: l.weight,
+    fontSize: px,
+    color: l.color,
+    letterSpacing: `${l.letterSpacing}em`,
+    textTransform: l.uppercase ? 'uppercase' : 'none',
+    ...stroke(l.outline, l.outlineWidth * scale),
+  };
+}
+
+const boxCss = (color: string, px: number): CSSProperties => ({
+  background: color,
+  padding: `${0.16 * px}px`,
+  borderRadius: 0.06 * px,
+});
 
 export function Preview({ project, time, src, video }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -46,49 +64,36 @@ export function Preview({ project, time, src, video }: Props) {
         />
         {titles.map((c) => {
           const ts = titleStyle(c.style);
+          const px = ts.size * ch * scale;
           return (
-            <div
-              key={c.id}
-              className="overlay-text"
-              style={{
-                top: `${c.y * 100}%`,
-                fontFamily: `'${ts.font}', sans-serif`,
-                fontWeight: ts.weight,
-                fontSize: ts.size * ch * scale,
-                color: ts.color,
-                textTransform: ts.uppercase ? 'uppercase' : 'none',
-                ...stroke(ts.outline, ts.outlineWidth * scale),
-              }}
-            >
-              {c.text}
+            <div key={c.id} className="overlay-text" style={{ top: `${c.y * 100}%`, ...lookCss(ts, scale, px) }}>
+              <span className="caption-line" style={ts.box ? boxCss(ts.box, px) : undefined}>{c.text}</span>
             </div>
           );
         })}
-        {caption && (
-          <div
-            className="overlay-text caption"
-            style={{
-              top: `${cs.y * 100}%`,
-              fontFamily: `'${cs.font}', sans-serif`,
-              fontWeight: cs.weight,
-              fontSize: cs.size * ch * scale,
-              color: cs.color,
-              textTransform: cs.uppercase ? 'uppercase' : 'none',
-              ...stroke(cs.outline, cs.outlineWidth * scale),
-            }}
-          >
-            <span
-              className="caption-line"
-              style={cs.box ? { background: cs.box, padding: `${0.25 * cs.size * ch * scale}px ${0.5 * cs.size * ch * scale}px`, borderRadius: 0.2 * cs.size * ch * scale } : undefined}
-            >
-              {caption.words.map((w, i) => (
-                <span key={i} style={i === activeWordIndex(caption, time) ? { color: cs.active } : undefined}>
-                  {w.text}{' '}
-                </span>
-              ))}
-            </span>
-          </div>
-        )}
+        {caption && (() => {
+          const px = cs.size * ch * scale;
+          const active = activeWordIndex(caption, time);
+          return (
+            <div className="overlay-text caption" style={{ top: `${cs.y * 100}%`, ...lookCss(cs, scale, px) }}>
+              <span className="caption-line" style={cs.box ? boxCss(cs.box, px) : undefined}>
+                {caption.words.map((w, i) => (
+                  <span key={i}>
+                    <span
+                      style={
+                        i === active
+                          ? { color: cs.active, fontWeight: cs.activeWeight, ...(cs.activeBox ? { ...boxCss(cs.activeBox, px), padding: `${0.16 * px}px ${0.4 * px}px`, margin: `0 ${-0.16 * px}px` } : {}) }
+                          : undefined
+                      }
+                    >
+                      {w.text}
+                    </span>{' '}
+                  </span>
+                ))}
+              </span>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
