@@ -25,7 +25,7 @@ async function json<T>(res: Response): Promise<T> {
 }
 
 export const api = {
-  health: () => call('/api/health').then((r) => json<{ projectsDir: string; model: string; language: string }>(r)),
+  health: () => call('/api/health').then((r) => json<{ projectsDir: string; model: string; language: string; claude?: boolean }>(r)),
   list: () => call('/api/projects').then((r) => json<ProjectSummary[]>(r)),
   get: (id: string) => call(`/api/projects/${id}`).then((r) => json<Project>(r)),
   save: (id: string, p: Project) =>
@@ -33,13 +33,14 @@ export const api = {
       json<{ ok: true }>(r),
     ),
   job: (id: string) => call(`/api/jobs/${id}`).then((r) => json<Job>(r)),
-  create: (file: File, opts: { name: string; lang: string; size: string; maxGap: number }) => {
+  create: (file: File, opts: { name: string; lang: string; size: string; maxGap: number; proofread?: boolean }) => {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('name', opts.name);
     fd.append('lang', opts.lang);
     fd.append('size', opts.size);
     fd.append('max_gap', String(opts.maxGap));
+    fd.append('proofread', opts.proofread ? 'true' : 'false');
     return call('/api/projects', { method: 'POST', body: fd }).then((r) => json<{ id: string; job: string }>(r));
   },
   exportStart: (id: string) => call(`/api/projects/${id}/export`, { method: 'POST' }).then((r) => json<{ job: string }>(r)),

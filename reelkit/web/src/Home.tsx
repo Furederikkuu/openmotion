@@ -6,7 +6,9 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [folder, setFolder] = useState('');
   const [busy, setBusy] = useState<{ id: string; jobId: string; job: Job | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [lang, setLang] = useState('tl');
+  const [lang, setLang] = useState('taglish');
+  const [hasClaude, setHasClaude] = useState(false);
+  const [proof, setProof] = useState(true);
   const [size, setSize] = useState('turbo');
   const [tight, setTight] = useState(0.35);
   const input = useRef<HTMLInputElement>(null);
@@ -17,7 +19,8 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
     api.health().then((h) => {
       setFolder(h.projectsDir);
       setSize(h.model);
-      setLang(h.language);
+      setLang(h.language === 'tl' ? 'taglish' : h.language);
+      setHasClaude(!!h.claude);
     }).catch(() => setErr('The ReelKit server is not running. Start it with the ReelKit start script.'));
   }, []);
 
@@ -29,7 +32,11 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
         setBusy((b) => (b ? { ...b, job } : b));
         if (job.state === 'done') {
           clearInterval(iv);
-          onOpen(busy.id);
+          if (job.message?.startsWith('Proofreading skipped')) {
+            setErr(`${job.message}. The captions are Whisper's own; you can open the project below.`);
+            setBusy(null);
+            refresh();
+          } else onOpen(busy.id);
         } else if (job.state === 'error') {
           clearInterval(iv);
           setErr(job.error ?? 'Import failed');
@@ -48,7 +55,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const start = async (file: File) => {
     setErr(null);
     try {
-      const res = await api.create(file, { name: file.name.replace(/\.[^.]+$/, ''), lang, size, maxGap: tight });
+      const res = await api.create(file, { name: file.name.replace(/\.[^.]+$/, ''), lang, size, maxGap: tight, proofread: hasClaude && proof });
       setBusy({ id: res.id, jobId: res.job, job: { id: res.job, state: 'running', progress: 0, message: 'Uploading', error: null } });
     } catch (e) {
       setErr(String((e as Error).message));
@@ -82,17 +89,25 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
           <div className="opts" onClick={(e) => e.stopPropagation()}>
             <label>Speech
               <select value={lang} onChange={(e) => setLang(e.target.value)}>
-                <option value="tl">Taglish / Filipino</option>
+                <option value="taglish">Taglish</option>
+                <option value="tl">Tagalog only</option>
                 <option value="en">English</option>
               </select>
             </label>
             <label>Accuracy
               <select value={size} onChange={(e) => setSize(e.target.value)}>
+                <option value="large-v3">Most accurate (large, slow)</option>
                 <option value="turbo">Best (turbo)</option>
                 <option value="medium">Good (medium)</option>
                 <option value="small">Fast (small)</option>
               </select>
             </label>
+            {hasClaude && (
+              <label className="check">
+                <input type="checkbox" checked={proof} onChange={(e) => setProof(e.target.checked)} />
+                Proofread with Claude
+              </label>
+            )}
             <label>Pauses kept up to
               <select value={tight} onChange={(e) => setTight(Number(e.target.value))}>
                 <option value={0.2}>0.2 s (tight)</option>

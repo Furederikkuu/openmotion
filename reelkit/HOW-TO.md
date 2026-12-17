@@ -23,6 +23,9 @@ Projects are saved automatically in `Videos\ReelKit`.
 
 ## Fixing words the captions keep getting wrong
 
+Pick the language before you drop the clip: **Taglish**, **Tagalog only** or **English**. If Claude Code is installed and signed in, leave **Proofread with Claude** ticked: it fixes misheard words using the list in `vocabulary.txt` (Videos\ReelKit). Add your clients' brand names, products and places there, one per line.
+
+
 Open `corrections.txt` in your ReelKit projects folder (Videos\ReelKit) and add one line per fix, like `Local Garage = Lokal Garage`. New imports use it. For a clip you already imported, click the caption on the timeline and edit the text.
 
 ## If something goes wrong

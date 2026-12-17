@@ -35,7 +35,7 @@ def _write(path: Path, data: dict) -> None:
 
 def cmd_transcribe(args) -> Path:
     from .server import default_projects_dir
-    from .speech import Transcriber, detect_speech, load_corrections
+    from .speech import Transcriber, detect_speech, load_corrections, whisper_language
 
     src = Path(args.input).resolve()
     proj = Path(args.project).resolve()
@@ -47,12 +47,18 @@ def cmd_transcribe(args) -> Path:
     phrases = detect_speech(audio, min_silence=args.min_silence)
     print(f"Found {len(phrases)} speech phrases. Transcribing with Whisper {args.model} ({args.language})")
     t0 = time.time()
-    tr = Transcriber(args.model, args.language, args.threads)
+    tr = Transcriber(args.model, whisper_language(args.language), args.threads)
 
     def progress(i, n, text):
         print(f"  [{i}/{n}] {text}")
 
     segments = tr.transcribe(audio, phrases, progress, load_corrections(default_projects_dir() / "corrections.txt"))
+    if getattr(args, "proofread", False):
+        from .proofread import load_vocabulary, proofread_segments
+
+        segments, changed = proofread_segments(segments, args.language,
+                                               load_vocabulary(default_projects_dir() / "vocabulary.txt"))
+        print(f"Claude fixed {changed} line(s)")
     print(f"Transcribed in {time.time() - t0:.0f}s")
     _write(proj / "source.json", {"schema": SCHEMA, "path": str(src), **meta})
     _write(proj / "transcript.json", {
@@ -148,7 +154,8 @@ def main(argv=None) -> None:
         sp.add_argument("input")
         sp.add_argument("-p", "--project", required=True, help="project folder to write into")
         sp.add_argument("--model", default="turbo", help="Whisper size: tiny, base, small, medium, large-v3, turbo (default)")
-        sp.add_argument("--language", default="tl", help="speech language code; tl works well for Taglish")
+        sp.add_argument("--language", default="taglish", help="taglish (default), tl (Tagalog only) or en")
+        sp.add_argument("--proofread", action="store_true", help="fix misheard words with Claude Code")
         sp.add_argument("--threads", type=int, default=4)
         sp.add_argument("--min-silence", type=float, default=0.25, help="pause length that splits phrases")
 
@@ -216,7 +223,7 @@ def main(argv=None) -> None:
     sp.add_argument("--port", type=int, default=4220)
     sp.add_argument("--projects", help="folder for projects (default: Videos/ReelKit)")
     sp.add_argument("--model", default="turbo")
-    sp.add_argument("--language", default="tl")
+    sp.add_argument("--language", default="taglish")
     sp.add_argument("--no-browser", action="store_true")
 
     def run_serve(a):

@@ -47,6 +47,7 @@ textarea { width: 100%; resize: vertical; }
 .drop:hover { border-color: var(--accent); }
 .opts { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 20px; cursor: default; }
 .opts label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); text-align: left; }
+.opts label.check { flex-direction: row; align-items: center; gap: 6px; align-self: flex-end; padding-bottom: 6px; }
 .progress .bar { height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
 .progress .bar div { height: 100%; background: var(--accent); transition: width 0.4s; }
 .projects { list-style: none; padding: 0; display: grid; gap: 8px; }

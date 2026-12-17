@@ -107,6 +107,12 @@ def split_long(phrases: list[Phrase], audio: np.ndarray, limit: float = MAX_CHUN
     return out
 
 
+def whisper_language(choice: str) -> str:
+    """ReelKit's language choices map to Whisper's: Tagalog and Taglish both use `tl`
+    (Whisper's Tagalog mode keeps English words); the difference is in proofreading."""
+    return {"taglish": "tl", "tagalog": "tl", "fil": "tl"}.get(choice, choice)
+
+
 def clean_text(text: str) -> str:
     """Drop music/singing notes and stray spacing from Whisper output."""
     text = NON_SPEECH.sub(" ", text)

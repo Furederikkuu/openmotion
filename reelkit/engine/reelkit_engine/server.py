@@ -77,10 +77,13 @@ CORRECTIONS_HELP = """# ReelKit caption fixes. One per line: wrong word = right 
 """
 
 
-def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -> FastAPI:
+def create_app(projects_dir: Path, model: str = "turbo", language: str = "taglish") -> FastAPI:
     projects_dir.mkdir(parents=True, exist_ok=True)
     if not (projects_dir / "corrections.txt").exists():
         (projects_dir / "corrections.txt").write_text(CORRECTIONS_HELP, encoding="utf-8")
+    if not (projects_dir / "vocabulary.txt").exists():
+        from .proofread import VOCAB_HELP
+        (projects_dir / "vocabulary.txt").write_text(VOCAB_HELP, encoding="utf-8")
     app = FastAPI(title="ReelKit")
     jobs = Jobs()
     transcribers: dict[tuple, object] = {}
@@ -100,9 +103,17 @@ def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -
             f.write_text(CORRECTIONS_HELP, encoding="utf-8")
         return f
 
-    def run_import(job: dict, folder: Path, name: str, lang: str, size: str, max_gap: float) -> None:
+    def vocabulary_file() -> Path:
+        f = projects_dir / "vocabulary.txt"
+        if not f.exists():
+            from .proofread import VOCAB_HELP
+            f.write_text(VOCAB_HELP, encoding="utf-8")
+        return f
+
+    def run_import(job: dict, folder: Path, name: str, lang: str, size: str, max_gap: float,
+                   proofread: bool = False) -> None:
         try:
-            from .speech import Transcriber, detect_speech, load_corrections
+            from .speech import Transcriber, detect_speech, load_corrections, whisper_language
 
             src = folder / "source.mp4" if (folder / "source.mp4").exists() else next(folder.glob("source.*"))
             meta = probe(src)
@@ -114,18 +125,33 @@ def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -
             phrases = detect_speech(audio)
             jobs.update(job, message=f"Loading Whisper {size} (first time downloads it)", progress=0.08)
             with transcribe_lock:
-                key = (size, lang)
+                key = (size, whisper_language(lang))
                 if key not in transcribers:
-                    transcribers[key] = Transcriber(size, lang)
+                    transcribers[key] = Transcriber(size, whisper_language(lang))
                 tr = transcribers[key]
 
                 def progress(i, n, text):
                     jobs.update(job, message=f"Transcribing {i}/{n}", progress=0.1 + 0.85 * i / max(n, 1))
 
                 segments = tr.transcribe(audio, phrases, progress, load_corrections(corrections_file()))
+            proof_note = None
+            if proofread and segments:
+                from .proofread import load_vocabulary, proofread_segments
+                from .speech import apply_corrections
+
+                jobs.update(job, message="Claude is proofreading the captions", progress=0.96)
+                try:
+                    segments, changed = proofread_segments(segments, lang, load_vocabulary(vocabulary_file()))
+                    fixes = load_corrections(corrections_file())
+                    for s in segments:
+                        s["text"] = apply_corrections(s["text"], fixes)
+                    proof_note = f"Claude fixed {changed} caption line(s)"
+                except Exception as exc:  # keep Whisper's captions if Claude isn't available
+                    proof_note = f"Proofreading skipped: {exc}"
             transcript = {
                 "schema": 1, "language": lang, "model": f"whisper-{size}",
                 "phrases": [[round(p.start, 3), round(p.end, 3)] for p in phrases], "segments": segments,
+                "proofread": proof_note,
             }
             _write_json(folder / "transcript.json", transcript)
             keep = cuts.keep_ranges([tuple(p) for p in transcript["phrases"]], meta["duration"], max_gap=max_gap)
@@ -135,7 +161,7 @@ def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -
             source = {"file": src.name, **meta}
             _write_json(folder / "project.json", build_project(name, source, edit))
             (folder / "status.json").unlink(missing_ok=True)
-            jobs.update(job, state="done", progress=1.0, message="Ready")
+            jobs.update(job, state="done", progress=1.0, message=proof_note or "Ready")
         except Exception as exc:  # report to the UI instead of dying silently
             traceback.print_exc()
             _write_json(folder / "status.json", {"state": "error", "error": str(exc)})
@@ -143,7 +169,8 @@ def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "projectsDir": str(projects_dir), "model": model, "language": language}
+        return {"ok": True, "projectsDir": str(projects_dir), "model": model, "language": language,
+                "claude": shutil.which("claude") is not None}
 
     @app.get("/api/projects")
     def list_projects():
@@ -169,6 +196,7 @@ def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -
         lang: str = Form(language),
         size: str = Form(model),
         max_gap: float = Form(0.35),
+        proofread: bool = Form(False),
     ):
         ext = Path(file.filename or "").suffix.lower()
         if ext not in VIDEO_EXT:
@@ -181,7 +209,7 @@ def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -
             shutil.copyfileobj(file.file, fh, 1 << 20)
         job = jobs.create("import", pid)
         _write_json(folder / "status.json", {"state": "processing", "name": title, "job": job["id"]})
-        threading.Thread(target=run_import, args=(job, folder, title, lang, size, max_gap), daemon=True).start()
+        threading.Thread(target=run_import, args=(job, folder, title, lang, size, max_gap, proofread), daemon=True).start()
         return {"id": pid, "job": job["id"]}
 
     @app.get("/api/jobs/{job_id}")
@@ -237,7 +265,7 @@ def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -
                 jobs.update(job, message="Cutting you out of the background")
                 make_cutout(folder / project["source"]["file"], folder,
                             progress=lambda f: jobs.update(job, progress=round(f, 3)))
-            jobs.update(job, state="done", progress=1.0, message="Ready")
+            jobs.update(job, state="done", progress=1.0, message=proof_note or "Ready")
         except Exception as exc:
             traceback.print_exc()
             jobs.update(job, state="error", error=str(exc), message="Failed")
@@ -323,7 +351,7 @@ def create_app(projects_dir: Path, model: str = "turbo", language: str = "tl") -
     return app
 
 
-def serve(port: int = 4220, projects: str | None = None, model: str = "turbo", language: str = "tl",
+def serve(port: int = 4220, projects: str | None = None, model: str = "turbo", language: str = "taglish",
           open_browser: bool = True) -> None:
     import uvicorn
     import webbrowser
